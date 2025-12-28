@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Calculator</title>
+  <style>
+    :root{
+      --bg: #1e1e1e;
+      --panel: #2d2d2d;
+      --button: #333;
+      --accent: #4caf50;
+      --text: #ffffff;
+      --muted: #bdbdbd;
+    }
+
+    html,body{
+      height:100%;
+      margin:0;
+      font-family: Inter, system-ui, "Segoe UI", Roboto, Arial, sans-serif;
+      background: linear-gradient(180deg,#141414 0%, #1e1e1e 100%);
+      color:var(--text);
+      display:flex;
+      align-items:center;
+      justify-content:center;
+    }
+
+    .calc {
+      width:320px;
+      background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+      border-radius:12px;
+      padding:16px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.6);
+      user-select:none;
+    }
+
+    .display {
+      background:var(--panel);
+      border-radius:8px;
+      padding:12px;
+      margin-bottom:12px;
+      display:flex;
+      align-items:center;
+      justify-content:flex-end;
+      box-sizing:border-box;
+      min-height:56px;
+    }
+
+    .display input{
+      width:100%;
+      border:0;
+      outline:none;
+      font-size:20px;
+      background:transparent;
+      color:var(--text);
+      text-align:right;
+    }
+
+    .pad {
+      display:grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap:8px;
+    }
+
+    .btn {
+      background:var(--button);
+      color:var(--text);
+      border:0;
+      height:48px;
+      border-radius:8px;
+      font-size:16px;
+      cursor:pointer;
+      transition: transform .06s ease, box-shadow .06s ease;
+      box-shadow: inset 0 -2px 0 rgba(0,0,0,0.2);
+    }
+
+    .btn:active { transform: translateY(1px); }
+
+    .btn.op { background:#3a3a3a; color:var(--muted); }
+    .btn.equals { background: var(--accent); color:#fff; grid-column: span 1; }
+    .btn.clear { background:#6b2222; }
+
+    .bottom-row { grid-column: span 4; display:flex; gap:8px; }
+    .footer {
+      margin-top:10px;
+      text-align:center;
+      font-size:12px;
+      color: #9e9e9e;
+    }
+
+    /* Make the layout responsive on narrow screens */
+    @media (max-width:360px){
+      .calc { width: 92vw; }
+      .btn { height:44px; font-size:15px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="calc" role="application" aria-label="Calculator with lyrics typer">
+    <div class="display" aria-hidden="false">
+      <input id="display" aria-label="Display" type="text" readonly />
+    </div>
+
+    <div class="pad" id="pad">
+      <!-- Row 1 -->
+      <button class="btn" data-key="7">7</button>
+      <button class="btn" data-key="8">8</button>
+      <button class="btn" data-key="9">9</button>
+      <button class="btn op" data-key="/">/</button>
+
+      <!-- Row 2 -->
+      <button class="btn" data-key="4">4</button>
+      <button class="btn" data-key="5">5</button>
+      <button class="btn" data-key="6">6</button>
+      <button class="btn op" data-key="*">*</button>
+
+      <!-- Row 3 -->
+      <button class="btn" data-key="1">1</button>
+      <button class="btn" data-key="2">2</button>
+      <button class="btn" data-key="3">3</button>
+      <button class="btn op" data-key="-">-</button>
+
+      <!-- Row 4 -->
+      <button class="btn" data-key="0">0</button>
+      <button class="btn" data-key=".">.</button>
+      <button class="btn equals" data-key="=">=</button>
+      <button class="btn op" data-key="+">+</button>
+
+      <!-- Row 5 (clear spanning) -->
+      <div class="bottom-row" style="grid-column: 1 / -1;">
+        <button class="btn clear" style="flex:1" data-key="C">C</button>
+      </div>
+    </div>
+
+    <div class="footer">Calculator - Dwayne</div>
+  </div>
+
+  <!-- Background audio: replace src with your audio file path or URL.
+       The audio will be played once (no looping). -->
+  <audio id="bgAudio" src="music.mp3" preload="auto"></audio>
+
+  <script>
+    /*
+      Added behavior:
+      - When "=" is pressed the lyrics typing starts and background audio (bgAudio) is played once.
+      - Audio will not loop. If audio is already playing, it will not restart while it's playing.
+      - Replace the <audio> src attribute with your own file (relative path or remote URL).
+    */
+
+    const TYPING_SPEED = 150;
+
+    const lyrics = [
+      ["'Wag kang bibitaw", 4000],
+      ["'Wag kang mawawala", 2700],
+      ["oh aking...", 1600],
+      ["dinadala...", 1000],
+      ["Ang bawat...", 1900],
+      ["piyesa ng", 1300],
+      ["Ikawwwww...", 3000]
+    ];
+
+    let currentLineIndex = 0;
+    let currentCharIndex = 0;
+    let displayingLyrics = false;
+
+    const displayEl = document.getElementById('display');
+    const pad = document.getElementById('pad');
+    const bgAudio = document.getElementById('bgAudio');
+
+    // Ensure audio will not loop
+    bgAudio.loop = false;
+
+    function setDisplay(text){
+      displayEl.value = text;
+    }
+
+    function pressKey(key){
+      if (displayingLyrics) return;
+
+      if (key === "=") {
+        startLyrics();
+      } else if (key === "C") {
+        setDisplay("");
+      } else {
+        setDisplay(displayEl.value + String(key));
+      }
+    }
+
+    function startLyrics(){
+      // Start audio: only attempt to play if audio is not already playing
+      // Clicking the "=" button provides a user gesture, so play() should be allowed.
+      if (bgAudio.paused) {
+        bgAudio.currentTime = 0;
+        const playPromise = bgAudio.play();
+        if (playPromise !== undefined) {
+          playPromise.catch(err => {
+            // If play fails (autoplay/policy etc.), log — user gesture usually prevents this.
+            console.warn("bgAudio play() failed:", err);
+          });
+        }
+      }
+
+      displayingLyrics = true;
+      currentLineIndex = 0;
+      currentCharIndex = 0;
+      setDisplay("");
+      typeLyric();
+    }
+
+    function typeLyric(){
+      if (currentLineIndex < lyrics.length) {
+        const [line, pauseTime] = lyrics[currentLineIndex];
+        if (currentCharIndex < line.length) {
+          setDisplay(displayEl.value + line[currentCharIndex]);
+          currentCharIndex++;
+          setTimeout(typeLyric, TYPING_SPEED);
+        } else {
+          currentLineIndex++;
+          currentCharIndex = 0;
+          if (currentLineIndex < lyrics.length) {
+            setTimeout(() => setDisplay(""), pauseTime);
+            setTimeout(typeLyric, pauseTime + TYPING_SPEED);
+          } else {
+            // Finished all lines; mark as not displaying after final pause
+            setTimeout(() => {
+              displayingLyrics = false;
+            }, pauseTime);
+          }
+        }
+      } else {
+        displayingLyrics = false;
+      }
+    }
+
+    pad.addEventListener('click', (ev) => {
+      const btn = ev.target.closest('button[data-key]');
+      if (!btn) return;
+      const key = btn.getAttribute('data-key');
+      pressKey(key);
+    });
+
+    // Keyboard support
+    window.addEventListener('keydown', (ev) => {
+      const allowed = "0123456789/*-+.=";
+      if (ev.key === "Enter") {
+        ev.preventDefault();
+        pressKey("=");
+        return;
+      }
+      if (ev.key === "Backspace") {
+        ev.preventDefault();
+        pressKey("C");
+        return;
+      }
+      if (allowed.includes(ev.key)) {
+        ev.preventDefault();
+        pressKey(ev.key);
+      }
+    });
+
+    setDisplay("");
+  </script>
+</body>
+</html>
